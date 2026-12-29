@@ -160,9 +160,20 @@ h2{font-size:13px;font-weight:500;color:var(--muted);text-transform:uppercase;le
 .legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-bottom:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .chart{width:100%;height:auto;display:block}
+.srcrow{display:grid;grid-template-columns:150px minmax(0,1fr) 80px 110px;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.srcrow .r{text-align:right}
+@media (max-width:600px){.srcrow{grid-template-columns:110px minmax(0,1fr) 70px}.srcrow .hint{display:none}}
+.tfile{font-size:13px}
+.chip.sm{padding:5px 10px;font-size:13px}
+.stag{display:inline-block;font-size:11px;font-weight:700;margin-left:6px;padding:1px 6px;border-radius:6px;vertical-align:1px}
+.stag.ok{background:var(--ok-soft);color:var(--ok)}.stag.bad{background:var(--warn-soft);color:var(--warn)}
+.who{display:grid;grid-template-columns:minmax(0,1fr) 80px 140px 110px;gap:10px;padding:7px 0;border-top:1px solid var(--line, rgba(127,127,127,.15));font-size:15px;align-items:center}
+.who:first-of-type{border-top:0}.who .n{text-align:right}
+@media (max-width:600px){.who{grid-template-columns:minmax(0,1fr) 70px 90px}.who .hide{display:none}}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap}
 .pill.ok{background:var(--ok-soft);color:var(--ok)}
 .pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.info{background:var(--info-soft);color:var(--info)}
 .pill.wait{background:var(--wait-soft);color:var(--wait)}
 .pill.nf{background:var(--wait-soft);color:var(--wait)}
 .pill.done{background:var(--info-soft);color:var(--info)}
@@ -195,7 +206,7 @@ tr.flag td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 
 <script>
 /* ===================== НАЛАШТУВАННЯ ===================== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbx650hHSvyvJaMIOoiBqnOB9VrkGmAoOduIN_jrkbLUQ01bXkLuRQInzjNKUj8_Ar1l/exec'; // https://script.google.com/macros/s/.../exec
+const API_URL = 'ВСТАВТЕ_URL_ВЕБЗАСТОСУНКУ'; // https://script.google.com/macros/s/.../exec
 
 /* ===================== УТИЛІТИ ===================== */
 const $ = s => document.querySelector(s);
@@ -222,11 +233,13 @@ function distM(a1,o1,a2,o2){ const r=x=>x*Math.PI/180; const da=r(a2-a1), dn=r(o
 const FUELS = ['ДП','Бензин','Газ'];
 const isPet = r => r.fuel === 'Бензин';
 const isDir = r => r.src === 'azs';      // заправка напряму на АЗС — не через КУБ
-const azsTag = r => isDir(r) ? ' <span class="ptag" style="background:var(--info)">АЗС</span>' : '';
+const azsTag = r => isDir(r) ? ` <span class="ptag" style="background:var(--info)">${esc(r.net || 'АЗС')}</span>` : '';
 const fuelSw = (id, list = FUELS) => `<div class="fsw" role="group" aria-label="Тип пального" id="${id}">${list.map((x,i)=>`<button type="button" data-fu="${x}" aria-pressed="${i===0}">${x}</button>`).join('')}</div>`;
 function bindFuelSw(id, onChange){ $$('#'+id+' [data-fu]').forEach(b => b.onclick = () => { $$('#'+id+' [data-fu]').forEach(x=>x.setAttribute('aria-pressed', x===b)); onChange(b.dataset.fu); }); }
 const isGas = r => r.fuel === 'Газ';
-const isBrig = () => S.refs?.user?.role === 'Бригадир';
+// Власник картки (бригадир, водій, механізатор, траліст): заправляє лише на АЗС, бачить спрощений екран
+const isBrig = () => !!S.refs?.directRole || S.refs?.user?.role === 'Бригадир';
+const last4 = s => String(s||'').replace(/\s/g,'').slice(-4);
 const ptag = r => isPet(r) ? ' <span class="ptag">бензин</span>' : isGas(r) ? ' <span class="ptag" style="background:#3b82f6">газ</span>' : '';
 
 /* ===================== API ===================== */
@@ -365,6 +378,8 @@ function renderFuel(){
       <button class="btn" id="bOut">${isBrig()?'Внести заправку на АЗС':'Заправити техніку'}</button>
       ${isBrig()?'':'<button class="btn sec" id="bIn">Отримати пальне в КУБ</button>'}
     </div>
+    ${isBrig() && (S.refs.myTalons||[]).length ? `<h2>Мої талони</h2><div class="list">${S.refs.myTalons.map(t=>`<div class="row"><div class="ico in">🎫</div><div class="main"><div class="t">${esc(t.net)} №${esc(t.num)}</div><div class="s">${esc(t.fuel)}${t.until?' · до '+dShort(t.until):''}${t.file?` · <a class="link" href="${esc(t.file)}" target="_blank" rel="noopener">показати</a>`:''}</div></div><div class="r"><div class="l num">${fmt1(t.lit)} л</div></div></div>`).join('')}</div>` : ''}
+    ${isBrig() && (S.refs.myCards||[]).length ? `<p class="note">Ваші картки: ${S.refs.myCards.map(c=>esc(c.net)+' ••'+esc(last4(c.num))).join(', ')}</p>` : ''}
     <h2>Відомість за день</h2>
     <div class="list">${recs.length ? recs.map(r => r.type==='in' ? `
       <div class="row"><div class="ico in">+</div><div class="main"><div class="t">Отримано${isPet(r)?'':' в КУБ'}${ptag(r)}</div><div class="s">${tStr(r.ts)} · ${esc(r.place)}${r.pendingLocal?` · <span class="tag">${r.error?esc(r.error):'очікує мережі'}</span>`:''}</div></div><div class="r"><div class="l num">+${fmt1(r.liters)} л</div></div></div>` : `
@@ -408,7 +423,7 @@ async function makePhoto(file, lines){
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
     const fs = Math.max(16, Math.round(w/38)), padd = Math.round(fs*.6), lh = Math.round(fs*1.3);
-    const bh = lines.length*lh + padd*2;
+    const bh = lines.length ? lines.length*lh + padd*2 : 0;
     x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, h-bh, w, bh);
     x.fillStyle = '#fff'; x.font = `600 ${fs}px sans-serif`; x.textBaseline = 'top';
     lines.forEach((t, i) => x.fillText(t, padd, h - bh + padd + i*lh));
@@ -434,7 +449,9 @@ function openOut(){
   // свіжий довідник техніки у фоні (наступного разу список буде актуальний)
   if (navigator.onLine) api('refs').then(r => { S.refs = r; ls.set('refs', r); }).catch(()=>{});
   const R = S.refs;
-  const cats = [...R.categories.filter(c => R.machines.some(m=>m.cat===c)), 'Усі'];
+  // «Мої» — закріплена за людиною техніка + та, яку вона найчастіше заправляє (рахує сервер)
+  const fav = (R.fav||[]).filter(id => R.machines.some(m=>m.id===id));
+  const cats = [...(fav.length ? ['Мої'] : []), ...R.categories.filter(c => R.machines.some(m=>m.cat===c)), 'Усі'];
   const f = { cat: cats[0] || 'Спецтехніка', q:'', machine:null, receiver:'', value:'', liters:'', max:true, file:null, geo:null, ts: null, fuel:'ДП' };
   $('#layer').innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-label="Заправка техніки">
     <div class="sheet-head c3"><button class="link" id="x">Скасувати</button><b>Заправка</b><span></span></div>
@@ -446,7 +463,11 @@ function openOut(){
         <div class="field"><label for="lt">Літри</label><input type="number" inputmode="decimal" step="0.1" id="lt" placeholder="0">${fuelSw('fuO')}</div>
       </div>
       <div class="field toggle" id="dirBox" ${isBrig()?'hidden':''}><div><div style="font-weight:550">Заправка на АЗС, не з КУБа</div><div class="hint" style="margin:0">Рідко: техніку заправили одразу на заправці</div></div><label class="sw"><input type="checkbox" id="direct"><span></span></label></div>
-      <div id="azsBox" hidden><span class="lbl" style="margin-left:4px">АЗС</span><div class="chips" id="azsOut"></div></div>
+      <div id="azsBox" hidden class="stack" style="gap:6px">
+        <span class="lbl" style="margin-left:4px">Чим платили</span><div class="chips" id="payChips"></div>
+        <div id="payMore"></div>
+        <span class="lbl" style="margin-left:4px" id="azsL">АЗС (необов'язково)</span><div class="chips" id="azsOut"></div>
+      </div>
       <div class="field toggle" id="maxBox"><div><div style="font-weight:550">Заправлено до повного</div><div class="hint" style="margin:0">Для розрахунку розходу</div></div><label class="sw"><input type="checkbox" id="max" checked><span></span></label></div>
       <label class="field photo" for="ph"><div class="ph" id="phB">+</div><div><div style="font-weight:550" id="phT">Фото лічильника</div><div class="hint" style="margin:0" id="phH">Обов'язково, з камери</div></div>
         <input type="file" id="ph" accept="image/*" capture="environment" hidden></label>
@@ -474,9 +495,9 @@ function openOut(){
   const drawCats = () => { $('#cats').innerHTML = cats.map(c=>`<button class="chip" aria-pressed="${f.cat===c}" data-c="${esc(c)}">${esc(c)}</button>`).join(''); $$('[data-c]').forEach(b=>b.onclick=()=>{ f.cat=b.dataset.c; drawCats(); drawPick(); }); };
   const drawPick = () => {
     const q = f.q.trim().toLowerCase();
-    const inCat = R.machines.filter(m => f.cat === 'Усі' || m.cat === f.cat);
+    const inCat = f.cat === 'Мої' ? fav.map(id => R.machines.find(m=>m.id===id)) : R.machines.filter(m => f.cat === 'Усі' || m.cat === f.cat);
     const list = inCat.filter(m => (m.name+' '+m.type).toLowerCase().includes(q));
-    const others = q && f.cat !== 'Усі' ? R.machines.filter(m => m.cat !== f.cat && (m.name+' '+m.type).toLowerCase().includes(q)).length : 0;
+    const others = q && f.cat !== 'Усі' ? R.machines.filter(m => !inCat.includes(m) && (m.name+' '+m.type).toLowerCase().includes(q)).length : 0;
     $('#pick').innerHTML = list.map(m=>`<button data-m="${esc(m.id)}"><div>${esc(m.name)}</div><div class="s">${esc(m.type)}</div></button>`).join('')
       || `<div class="empty">У категорії «${esc(f.cat)}» нічого не знайдено${others ? `<br><button class="link" id="allCats">Шукати в усіх категоріях (${others})</button>` : ''}</div>`;
     if ($('#allCats')) $('#allCats').onclick = () => { f.cat = 'Усі'; drawCats(); drawPick(); };
@@ -517,11 +538,37 @@ function openOut(){
   $('#val').oninput = e => { f.value = e.target.value; valHint(); };
   $('#lt').oninput = e => f.liters = e.target.value;
   $('#max').onchange = e => f.max = e.target.checked;
-  f.direct = false; f.azs = R.azs[0] || '';
-  const setDirect = on => { f.direct = on; $('#direct').checked = on; $('#azsBox').hidden = !on; drawAzs(); applyUnit(); };
+  f.direct = false; f.azs = '';
+  // Чим платили: своя картка (за замовчуванням) / талон / інша картка чи мережа
+  const myCards = R.myCards || [], myTal = (R.myTalons || []);
+  f.pay = myCards.length ? 'c:' + myCards[0].num : (myTal.length ? 'tal' : 'other');
+  f.net = ''; f.card = ''; f.talonId = '';
+  const drawPay = () => {
+    const opts = myCards.map(c => ['c:' + c.num, `${c.net} ••${last4(c.num)}`]).concat(myTal.length ? [['tal', `Талон (${myTal.length})`]] : []).concat([['other', 'Інша картка / мережа']]);
+    $('#payChips').innerHTML = opts.map(([k,t]) => `<button class="chip" aria-pressed="${f.pay===k}" data-pay="${esc(k)}">${esc(t)}</button>`).join('');
+    $$('[data-pay]').forEach(b => b.onclick = () => { f.pay = b.dataset.pay; f.talonId = ''; drawPay(); });
+    const more = $('#payMore');
+    if (f.pay.startsWith('c:')) { const c = myCards.find(x => 'c:' + x.num === f.pay); f.net = c.net; f.card = c.num; more.innerHTML = ''; }
+    else if (f.pay === 'tal') {
+      more.innerHTML = `<div class="chips">${myTal.map(t => `<button class="chip" aria-pressed="${f.talonId===t.id}" data-tal="${esc(t.id)}">${esc(t.net)} №${esc(t.num)} · ${fmt1(t.lit)} л</button>`).join('')}</div>
+        ${f.talonId ? '' : '<div class="hint" style="margin:4px">Виберіть талон, яким заправили</div>'}`;
+      $$('[data-tal]').forEach(b => b.onclick = () => {
+        const t = myTal.find(x => x.id === b.dataset.tal); f.talonId = t.id; f.net = t.net; f.card = 'талон ' + t.num;
+        if (!f.liters) { f.liters = String(t.lit); $('#lt').value = t.lit; }
+        drawPay();
+      });
+    } else {
+      more.innerHTML = `<div class="two"><div class="field"><label for="pNet">Мережа</label><select id="pNet" style="width:100%;border:0;background:transparent;font-size:17px;font-weight:600;padding:2px 0">${(R.nets||[]).concat(['Готівка / інше']).map(n => `<option ${n===f.net?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+        <div class="field"><label for="pCard">Номер картки</label><input type="text" id="pCard" list="pCards" value="${esc(f.card)}" placeholder="за наявності" style="font-size:17px"><datalist id="pCards">${(R.cards||[]).map(c => `<option value="${esc(c.num)}">${esc(c.net)} · ${esc(c.owner)}</option>`).join('')}</datalist></div></div>`;
+      f.net = $('#pNet').value; f.card = $('#pCard').value;
+      $('#pNet').onchange = e => f.net = e.target.value;
+      $('#pCard').oninput = e => { f.card = e.target.value.trim(); const c = (R.cards||[]).find(x => x.num === f.card); if (c) { f.net = c.net; $('#pNet').value = c.net; } };
+    }
+  };
+  const setDirect = on => { f.direct = on; $('#direct').checked = on; $('#azsBox').hidden = !on; drawAzs(); drawPay(); applyUnit(); };
   // газ заправляють лише на АЗС (балон гудронатора) → автоматично «напряму з АЗС»
   bindFuelSw('fuO', v => { f.fuel = v; if (v === 'Газ') setDirect(true); });
-  const drawAzs = () => { $('#azsOut').innerHTML = R.azs.map(a=>`<button class="chip" aria-pressed="${a===f.azs}" data-ao="${esc(a)}">${esc(a)}</button>`).join('') || '<span class="hint">Додайте АЗС у таблицю</span>'; $$('[data-ao]').forEach(b=>b.onclick=()=>{ f.azs=b.dataset.ao; drawAzs(); }); };
+  const drawAzs = () => { $('#azsL').hidden = !R.azs.length; $('#azsOut').innerHTML = R.azs.map(a=>`<button class="chip" aria-pressed="${a===f.azs}" data-ao="${esc(a)}">${esc(a)}</button>`).join(''); $$('[data-ao]').forEach(b=>b.onclick=()=>{ f.azs = f.azs===b.dataset.ao ? '' : b.dataset.ao; drawAzs(); }); };
   $('#direct').onchange = e => { if (!e.target.checked && f.fuel === 'Газ') { e.target.checked = true; return toast('Газ заправляють тільки на АЗС'); } setDirect(e.target.checked); };
   if (isBrig()) setDirect(true); // бригадир заправляє лише на АЗС своєю карткою
   photoInput('ph','phB','phH', file => { f.file = file; f.ts = new Date().toISOString(); });
@@ -538,7 +585,8 @@ function openOut(){
   $('#save').onclick = async () => {
     const miss = [];
     const nm = noMeter();
-    if (!f.machine) miss.push('техніку'); if (!nm && !f.direct && f.value==='') miss.push('показник'); if (!(+f.liters>0)) miss.push('літри'); if (!nm && !f.file) miss.push('фото');
+    if (!f.machine) miss.push('техніку'); if (!nm && !f.direct && f.value==='') miss.push('показник');
+    if (f.direct && f.pay === 'tal' && !f.talonId) miss.push('талон'); if (!(+f.liters>0)) miss.push('літри'); if (!nm && !f.file) miss.push('фото');
     const err = $('#err');
     if (miss.length) { err.hidden=false; err.textContent = 'Додайте: ' + miss.join(', '); return; }
     const m = R.machines.find(x=>x.id===f.machine);
@@ -548,11 +596,12 @@ function openOut(){
       const g = f.geo && !f.geo.err ? f.geo : null;
       const photo = !f.file ? null : await makePhoto(f.file, [
         new Date(ts).toLocaleString('uk-UA'),
-        nm || f.value==='' ? `${m.name} · ${f.liters} л ${f.fuel}${f.direct?' · АЗС '+f.azs:''}` : `${m.name} · ${f.value} ${m.unit==='км'?'км':'м/г'} · ${f.liters} л ${f.fuel}`,
+        nm || f.value==='' ? `${m.name} · ${f.liters} л ${f.fuel}${f.direct?' · '+(f.net||'АЗС')+(f.card?' '+f.card:''):''}` : `${m.name} · ${f.value} ${m.unit==='км'?'км':'м/г'} · ${f.liters} л ${f.fuel}`,
         g ? `${g.lat.toFixed(5)}, ${g.lon.toFixed(5)} ±${Math.round(g.acc)}м` : 'GPS не визначено',
         S.refs.user.name
       ]);
-      const rec = { clientId: uid(), type:'out', ts, machineId: m.id, machineName: m.name, machineCat: m.cat, unit: m.unit, receiver: f.receiver.trim(), value: nm || f.value==='' ? null : +f.value, liters: +f.liters, max: nm ? false : f.max, fuel: f.fuel, src: f.direct ? 'azs' : '', place: f.direct ? f.azs : '',
+      const rec = { clientId: uid(), type:'out', ts, machineId: m.id, machineName: m.name, machineCat: m.cat, unit: m.unit, receiver: f.receiver.trim(), value: nm || f.value==='' ? null : +f.value, liters: +f.liters, max: nm ? false : f.max, fuel: f.fuel, src: f.direct ? 'azs' : '', place: f.direct ? (f.azs || f.net) : '',
+        net: f.direct ? f.net : '', card: f.direct ? f.card : '', talonId: f.direct && f.pay === 'tal' ? f.talonId : '',
         lat: g?.lat ?? null, lon: g?.lon ?? null, acc: g?.acc ?? null, photo };
       await saveRec(rec);
       if (!nm && f.value!=='') { R.last = R.last || {}; R.last[m.id] = { val: +f.value, ts }; ls.set('refs', R); }
@@ -695,7 +744,9 @@ function chartSvg(recs, from, to, fdays, pist){
 function renderDisp(){
   S.view = 'disp';
   const D = S.dash;
-  const tabs = [['overview','Огляд'],['log','Журнал'],['machines','Техніка']];
+  const tabs = DTABS;
+  if (S.dtab === 'tal') return renderTal();
+  if (S.dtab === 'stmt') return renderStmt();
   let body = '<div class="empty"><span class="spin"></span></div>';
   if (D) {
     const recs = D.records.filter(r=>r.inPeriod);
@@ -733,7 +784,13 @@ function renderDisp(){
         <div class="panel"><h3>Потребують уваги</h3><p class="s">Розбіжності, мотогодини, GPS, розхід понад норму</p>
           ${attention.length ? attention.sort((a,b)=>b.r.ts.localeCompare(a.r.ts)).slice(0,30).map(({r,why})=>`<div class="alert" ${r.id?`data-id="${esc(r.id)}"`:''}><span class="pill warn">!</span><div style="min-width:0"><div class="t">${r.type==='pist'?'🔫 Пістолет'+(r.card?' · '+esc(r.card):''):esc(r.type==='in'?'Отримання · '+r.place:r.machine)} · ${fmt1(r.liters)} л</div><p class="s">${dShort(r.ts)} ${tStr(r.ts)} · ${esc(why)}</p></div></div>`).join('') : `<div class="empty">Все сходиться</div>`}
         </div>
-      </div>`;
+      </div>
+      ${(() => { // Звідки пальне: КУБ + кожна мережа / талони
+        const outs = recs.filter(r=>r.type==='out'); if (!outs.length) return '';
+        const g = {}; outs.forEach(r => { const k = !isDir(r) ? 'КУБ' : (r.card||'').startsWith('талон') ? 'Талони ' + (r.net||'') : (r.net || 'АЗС (не вказано)'); (g[k] = g[k] || {l:0,n:0,who:new Set()}); g[k].l += +r.liters||0; g[k].n++; g[k].who.add(r.fueler); });
+        const rows = Object.entries(g).sort((a,b)=>b[1].l-a[1].l), tot = rows.reduce((s,[,v])=>s+v.l,0) || 1;
+        return `<div class="panel" style="margin-top:14px"><h3>Звідки пальне</h3><p class="s">Уся видача за період: КУБ і заправки напряму на АЗС</p>
+          ${rows.map(([k,v])=>`<div class="srcrow"><div class="t">${esc(k)}</div><div class="mbar"><i style="width:${Math.max(2,v.l/tot*100)}%;background:${k==='КУБ'?'var(--accent)':'var(--info)'}"></i></div><div class="num r">${fmt(v.l)} л</div><div class="hint r" style="margin:0">${v.n} зап. · ${v.who.size} люд.</div></div>`).join('')}</div>`; })()}`;
     }
     if (S.dtab === 'log') {
       const q = S.q.toLowerCase();
@@ -747,7 +804,7 @@ function renderDisp(){
       ${rows.map(r => { const st = stOf(r); if (r.type==='pist') return `<tr class="flag"><td class="num">${dShort(r.ts)} ${tStr(r.ts)}</td><td><b>🔫 Пістолет</b></td><td>${esc(r.card||'—')}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">${fmt1(r.liters)}</td><td class="n">${sgn(r.liters)}</td><td></td><td></td><td></td><td></td><td><span class="pill warn">Без запису</span><div class="why">Видачу не внесено в додатку</div></td></tr>`;
         return `<tr class="${st==='warn'?'flag':''}" data-id="${esc(r.id)}">
         <td class="num">${dShort(r.ts)} ${tStr(r.ts)}</td>
-        <td>${r.type==='in'?'<b style="color:var(--ok)">Отримання</b> · '+esc(r.place):esc(r.machine)+azsTag(r)}</td>
+        <td>${r.type==='in'?'<b style="color:var(--ok)">Отримання</b> · '+esc(r.place)+stmtTag(r):esc(r.machine)+azsTag(r)+stmtTag(r)}</td>
         <td>${esc(r.receiver||'—')}</td>
         <td class="n">${r.value!=null?fmt1(r.value):'—'}</td>
         <td class="n">${r.delta!=null?sgn(r.delta):'—'}</td>
@@ -792,7 +849,7 @@ function renderDisp(){
       <div class="chips" style="align-items:center"><input type="date" class="search" id="pf" value="${periodRange().from}" style="max-width:170px"> — <input type="date" class="search" id="pt" value="${periodRange().to}" style="max-width:170px"><button class="chip go" id="pgo">Показати</button></div>
     </div>
     <div id="dbody">${body}</div></div>`;
-  $$('[data-t]').forEach(b => b.onclick = () => { S.dtab = b.dataset.t; renderDisp(); });
+  $$('[data-t]').forEach(b => b.onclick = () => goTab(b.dataset.t));
   $$('[data-p]').forEach(b => b.onclick = () => {
     S.period = b.dataset.p;
     if (S.period === 'custom') { renderDisp(); return; } // чекаємо дати і «Показати»
@@ -860,6 +917,8 @@ function openDetail(id){
         ${r.type==='out'?`<dt>Отримувач</dt><dd>${esc(r.receiver||'—')}</dd>
         <dt>Показник</dt><dd class="num">${fmt1(r.value)} ${r.prev!=null?`<span class="hint">(було ${fmt1(r.prev)}, ${sgn(r.delta)})</span>`:''}</dd>`:`<dt>АЗС</dt><dd>${esc(r.place)}</dd>`}
         <dt>Літри</dt><dd class="num">${fmt1(r.liters)} · ${esc(r.fuel||'ДП')}${r.max?' · до повного':''}</dd>
+        ${isDir(r)?`<dt>Оплата</dt><dd>${esc([r.net, r.card].filter(Boolean).join(' · ') || 'не вказано')}</dd>`:''}
+        ${r.stmt?`<dt>Виписка АЗС</dt><dd style="color:${r.stmt[0]==='✓'?'var(--ok)':'var(--warn)'}">${esc(r.stmt)}</dd>`:''}
         ${r.type==='out'?`<dt>Розхід</dt><dd>${consCell(r)}</dd>`:''}
         <dt>FreeTrack</dt><dd class="num">${r.ft!=null?fmt1(r.ft)+' л · різниця '+sgn(r.diff):'ще не звірено'}</dd>
         ${r.type==='out'?`<dt>Місце</dt><dd>${placeTxt(r)}${map?` · <a class="link" href="${map}" target="_blank" rel="noopener">карта</a>`:''}${r.acc!=null?` <span class="hint">±${fmt(r.acc)} м</span>`:''}</dd>`:''}
@@ -916,6 +975,8 @@ function openEdit(r){
       </div>
       ${out ? `<div class="field toggle" id="eXb"><div style="font-weight:550">До повного</div><label class="sw"><input type="checkbox" id="eX" ${r.max?'checked':''}><span></span></label></div>
       <div class="field toggle"><div><div style="font-weight:550">Напряму на АЗС, не з КУБа</div><div class="hint" style="margin:0">Не впливає на бочку і звірку з пістолетом</div></div><label class="sw"><input type="checkbox" id="eS" ${r.src==='azs'?'checked':''}><span></span></label></div>` : ''}
+      ${out ? `<div class="two" id="ePay" ${r.src==='azs'?'':'hidden'}><div class="field"><label for="eNet">Мережа</label><input type="text" id="eNet" list="eNets" value="${esc(r.net||'')}"><datalist id="eNets">${(R.nets||[]).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+        <div class="field"><label for="eC">Картка / талон</label><input type="text" id="eC" value="${esc(r.card||'')}"></div></div>` : ''}
       <div class="field"><label for="eT">Дата і час</label><input type="datetime-local" id="eT" value="${loc}" style="width:100%;border:0;background:transparent;font-size:17px;padding:4px 0"></div>
       <div class="field"><label for="eN">Що виправлено / чому</label><input type="text" id="eN" placeholder="Напр.: звірив з фото"></div>
       <div class="hint">Кожна зміна запишеться в примітку запису з вашим ім'ям і часом. Розхід, приріст мотогодин і звірка з пістолетом перерахуються.</div>
@@ -925,7 +986,7 @@ function openEdit(r){
   $$('#eF [data-fu]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fu === f.fuel));
   bindFuelSw('eF', v => f.fuel = v);
   const unitSync = () => { if (!out) return; const m = R.machines.find(x=>x.id===$('#eM').value); const nm = m && m.unit === 'none'; $('#eVb').hidden = nm; $('#eXb').hidden = nm; };
-  if (out) { $('#eM').onchange = unitSync; unitSync(); }
+  if (out) { $('#eM').onchange = unitSync; unitSync(); $('#eS').onchange = e => $('#ePay').hidden = !e.target.checked; }
   $('#x').onclick = () => openDetail(r.id);
   $('#eSave').onclick = async () => {
     const ch = {};
@@ -935,6 +996,8 @@ function openEdit(r){
       if (!$('#eVb').hidden && String($('#eV').value) !== String(r.value ?? '')) ch.value = $('#eV').value;
       if (!$('#eXb').hidden && $('#eX').checked !== !!r.max) ch.max = $('#eX').checked;
       if ($('#eS').checked !== (r.src==='azs')) ch.src = $('#eS').checked ? 'azs' : '';
+      if ($('#eS').checked && $('#eNet').value.trim() !== (r.net||'')) ch.net = $('#eNet').value.trim();
+      if ($('#eS').checked && $('#eC').value.trim() !== (r.card||'')) ch.card = $('#eC').value.trim();
     } else if ($('#eP').value !== (r.place||'')) ch.place = $('#eP').value;
     if (+$('#eL').value !== +r.liters) ch.liters = $('#eL').value;
     if (f.fuel !== (r.fuel||'ДП')) ch.fuel = f.fuel;
@@ -945,6 +1008,379 @@ function openEdit(r){
     try { await api('edit', { id: r.id, changes: ch, note }); toast('Виправлено. Розхід і звірку перераховано'); $('#layer').innerHTML=''; await loadDash(); }
     catch(e) { $('#err').hidden = false; $('#err').textContent = e.message; $('#eSave').disabled = false; $('#eSave').textContent = 'Зберегти виправлення'; }
   };
+}
+
+/* ===================== ЗВІРКА З ВИПИСКАМИ АЗС ===================== */
+const DTABS = [['overview','Огляд'],['log','Журнал'],['machines','Техніка'],['tal','Талони'],['stmt','Звірка АЗС']];
+function goTab(t){ S.dtab = t; if (t === 'tal') renderTal(); else if (t === 'stmt') renderStmt(); else { renderDisp(); if (!S.dash) loadDash(); } }
+const stmtTag = r => !r.stmt ? '' : r.stmt[0] === '✓' ? '<span class="stag ok" title="'+esc(r.stmt)+'">✓ виписка</span>' : '<span class="stag bad" title="'+esc(r.stmt)+'">'+(r.stmt[0]==='⚠'?'≠ виписка':'немає у виписці')+'</span>';
+/* Розбір виписки Web-eNGine «Обіг по клієнту» (будь-яка мережа). rows — масив рядків (sheet_to_json header:1, raw) */
+function parseStmt(rows){
+  const s = v => v == null ? '' : String(v).trim();
+  const pad = n => String(n).padStart(2,'0');
+  const isoOf = v => {
+    if (v instanceof Date) return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}T${pad(v.getHours())}:${pad(v.getMinutes())}:${pad(v.getSeconds())}`;
+    if (typeof v === 'number' && v > 30000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 864e5)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`; }
+    const m = s(v).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    return m ? `${m[3]}-${pad(m[2])}-${pad(m[1])}T${pad(m[4])}:${m[5]}:${m[6]||'00'}` : null;
+  };
+  const num = v => typeof v === 'number' ? v : parseFloat(s(v).replace(/\s/g,'').replace(',','.'));
+  let client = '', period = '', hdr = -1, col = {};
+  rows.forEach((r, i) => {
+    r = r || [];
+    r.forEach((c, j) => {
+      if (/^Клієнт:?$/i.test(s(c))) client = s(r.slice(j+1).find(x => s(x)));
+      if (/^Період:?$/i.test(s(c))) period = s(r.slice(j+1).find(x => s(x)));
+    });
+    if (hdr < 0) {
+      const h = r.map(x => s(x).toLowerCase());
+      if (h.includes('дата') && h.some(x => x.startsWith('кількість')) && h.some(x => x.startsWith('карт'))) {
+        hdr = i;
+        const f = (re) => h.findIndex(x => re.test(x));
+        col = { t: f(/^дата/), fuel: f(/^послуга|^товар|^пальне/), place: f(/точка|азс|адреса/), net: f(/^мережа/), lit: f(/^кількість/),
+          price: f(/знижк/), sum: f(/^сума/), holder: f(/утримувач|водій/), card: f(/^карт/) };
+      }
+    }
+  });
+  if (hdr < 0) throw new Error('Не схоже на виписку «Обіг по клієнту»: не знайдено заголовок з колонками Дата / Кількість / Карта');
+  const items = [];
+  for (let i = hdr + 1; i < rows.length; i++) {
+    const r = rows[i] || [], t = isoOf(r[col.t]), lit = num(r[col.lit]);
+    if (!t || !(lit > 0)) continue;  // підсумки, заголовки груп, оплати
+    const card = s(r[col.card]);
+    if (!card) continue;
+    items.push({ t, fuel: s(r[col.fuel]), place: s(r[col.place]), net: s(r[col.net]), lit, price: num(r[col.price]), sum: num(r[col.sum]), holder: col.holder >= 0 ? s(r[col.holder]) : '', card });
+  }
+  const pm = period.match(/(\d{2})\.(\d{2})\.(\d{4})\D+(\d{2})\.(\d{2})\.(\d{4})/);
+  return { client, from: pm ? `${pm[3]}-${pm[2]}-${pm[1]}` : '', to: pm ? `${pm[6]}-${pm[5]}-${pm[4]}` : '', items };
+}
+
+const SSTP = { 'Внесено':'ok', 'Внесено (вручну)':'ok', 'Різниця літрів':'warn', 'НЕ внесено':'warn', 'Ігнор':'wait' };
+function stmtRange(){
+  const p = S.stP || 'month', d = new Date(), k = x => dKey(x);
+  if (p === 'month') return { from: k(new Date(d.getFullYear(), d.getMonth(), 1)), to: k(d) };
+  if (p === 'prev') return { from: k(new Date(d.getFullYear(), d.getMonth()-1, 1)), to: k(new Date(d.getFullYear(), d.getMonth(), 0)) };
+  if (p === '7') return { from: k(new Date(Date.now()-6*864e5)), to: k(d) };
+  return { from: '', to: '' };
+}
+async function loadStmt(){ try { S.stmt = await api('stmtList', stmtRange()); } catch(e) { S.stmt = { error: e.message }; } if (S.dtab === 'stmt') renderStmt(); }
+function renderStmt(){
+  S.view = 'disp';
+  const D = S.stmt; if (!D) loadStmt();
+  const f = S.stF || 'miss';
+  let body = '<div class="empty"><span class="spin"></span></div>';
+  if (D && D.error) body = `<div class="empty">${esc(D.error)}</div>`;
+  else if (D) {
+    const I = D.items, sum = a => a.reduce((s,x)=>s+(+x.lit||0),0);
+    const ok = I.filter(x=>x.st.startsWith('Внесено')), miss = I.filter(x=>x.st==='НЕ внесено'), diff = I.filter(x=>x.st==='Різниця літрів'), ign = I.filter(x=>x.st==='Ігнор');
+    const pct = I.length ? Math.round(ok.length / (I.length - ign.length || 1) * 100) : 0;
+    // по людях: хто скільки заправив карткою і скільки з цього не вніс
+    const by = {}; I.filter(x=>x.st!=='Ігнор').forEach(x => { const k = x.owner || 'Картка ' + x.card; const o = by[k] || (by[k] = { l:0, n:0, ml:0, mn:0, cards:new Set() }); o.l += x.lit; o.n++; o.cards.add(x.card); if (x.st==='НЕ внесено') { o.ml += x.lit; o.mn++; } });
+    const who = Object.entries(by).sort((a,b)=>b[1].ml-a[1].ml || b[1].l-a[1].l);
+    const q = (S.stQ||'').toLowerCase();
+    let list = f === 'nost' ? null : I.filter(x => (f==='all' || (f==='miss' ? x.st==='НЕ внесено' : f==='diff' ? x.st==='Різниця літрів' : f==='ok' ? x.st.startsWith('Внесено') : x.st==='Ігнор'))
+      && (!q || [x.owner,x.card,x.place,x.mach,x.fuel].join(' ').toLowerCase().includes(q)));
+    const nost = (D.noStmt||[]).filter(r => !q || [r.machine,r.fueler,r.card].join(' ').toLowerCase().includes(q));
+    body = !I.length && !D.span ? `<div class="panel" style="text-align:center;padding:40px 20px">
+        <h3 style="font-size:20px">Завантажте виписку з Web-eNGine</h3>
+        <p class="s" style="max-width:520px;margin:8px auto 18px">Кабінет клієнта → «Обіг по клієнту» → Excel. Можна кілька файлів одразу: різні фірми й мережі. Кожна операція по картці знайде свій запис у застосунку — або потрапить у «НЕ внесено».</p>
+        <button class="btn" id="stUp2" style="max-width:320px;margin:0 auto">Завантажити виписку</button></div>`
+    : `<div class="kpis">
+      <div class="tile"><div class="k">Операцій у виписках</div><div class="v num">${I.length} <small>· ${fmt(sum(I))} л</small></div><div class="hint" style="margin:0">${D.span?'є дані '+dShort(D.span.from)+'–'+dShort(D.span.to):''}</div></div>
+      <div class="tile"><div class="k">Внесено в застосунок</div><div class="v num" style="color:${pct>=95?'var(--ok)':'var(--fg)'}">${pct}<small>%</small></div><div class="hint" style="margin:0">${ok.length} оп. · ${fmt(sum(ok))} л</div></div>
+      <div class="tile"><div class="k">НЕ внесено</div><div class="v num" style="color:${miss.length?'var(--warn)':'var(--ok)'}">${miss.length} <small>· ${fmt(sum(miss))} л</small></div><div class="hint" style="margin:0">${who.filter(([,o])=>o.mn).length} люд./карток</div></div>
+      <div class="tile"><div class="k">Різниця літрів</div><div class="v num" style="color:${diff.length?'var(--warn)':'var(--fg)'}">${diff.length}</div><div class="hint" style="margin:0">запис ≠ виписка</div></div>
+      <div class="tile"><div class="k">Є в застосунку, немає у виписці</div><div class="v num" style="color:${(D.noStmt||[]).length?'var(--warn)':'var(--fg)'}">${(D.noStmt||[]).length}</div><div class="hint" style="margin:0">інша картка / помилка</div></div>
+    </div>
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div class="panel"><h3>Хто не вносить</h3><p class="s">Операції по картках за період, без «Ігнор»</p>
+        <div class="who hint" style="margin:0"><div>Людина / картка</div><div class="n">Всього, л</div><div class="n">НЕ внесено</div><div class="n hide">Картки</div></div>
+        ${who.map(([k,o])=>`<div class="who" data-who="${esc(k)}" style="cursor:pointer"><div><b>${esc(k)}</b></div><div class="n num">${fmt(o.l)}</div><div class="n num" style="color:${o.mn?'var(--warn)':'var(--ok)'};font-weight:650">${o.mn?o.mn+' · '+fmt(o.ml)+' л':'✓'}</div><div class="n hide hint" style="margin:0">${[...o.cards].map(c=>'••'+esc(last4(c))).join(' ')}</div></div>`).join('') || '<div class="empty">—</div>'}
+        ${who.some(([k])=>k.startsWith('Картка '))?'<p class="note">«Картка …» — картка без власника. Впишіть власника у вкладці «Картки» таблиці, і операції підв\'яжуться до людини.</p>':''}
+      </div>
+      <div class="panel"><h3>Що робити з «НЕ внесено»</h3><p class="s">Кожну операцію треба закрити одним із способів</p>
+        <p class="note" style="margin:0"><b>Внести</b> — заправили техніку, а людина не внесла: вибираєте техніку, запис створюється з часом, літрами й АЗС із виписки.<br><b>Прив'язати</b> — запис є, але з іншою карткою/часом: з'єднуєте вручну (так само й заправку самого КУБа на АЗС).<br><b>Не техніка</b> — каністра, генератор, особисте авто тощо: операція йде в архів з приміткою.</p>
+      </div>
+    </div>
+    <div class="bar-row" style="margin-top:14px">
+      <div class="chips">${[['miss',`НЕ внесено (${miss.length})`],['diff',`Різниця (${diff.length})`],['nost',`Немає у виписці (${(D.noStmt||[]).length})`],['ok','Внесено'],['ign','Не техніка'],['all','Усі']].map(([k,t])=>`<button class="chip" aria-pressed="${f===k}" data-sf="${k}">${t}</button>`).join('')}</div>
+      <input type="search" class="search" id="stQ" placeholder="Людина, картка, АЗС, техніка" value="${esc(S.stQ||'')}" style="max-width:260px">
+    </div>
+    ${list ? `<div class="tablebox"><table style="min-width:900px"><thead><tr><th>Дата</th><th>Людина / картка</th><th>АЗС</th><th>Пальне</th><th class="n">Літри</th><th>Статус</th><th>Запис у застосунку</th><th style="width:260px"></th></tr></thead><tbody>
+      ${list.map(x=>`<tr><td class="num" style="white-space:nowrap">${dShort(x.ts)} ${tStr(x.ts)}</td>
+        <td>${esc(x.owner||'—')}<div class="hint" style="margin:0">${esc(x.net)} ••${esc(last4(x.card))}</div></td>
+        <td style="max-width:220px">${esc(x.place.split(/\s+/).slice(0,2).join(' '))}<div class="hint" style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.place)}</div></td>
+        <td>${esc(x.fuelN)}</td><td class="n">${fmt1(x.lit)}</td>
+        <td><span class="pill ${SSTP[x.st]||'wait'}">${esc(x.st)}</span>${x.note?`<div class="why">${esc(x.note.split('\n').pop())}</div>`:''}</td>
+        <td>${x.rec?`${esc(x.mach)}<div class="hint" style="margin:0">${fmt1(x.rlit)} л${x.st==='Різниця літрів'?` · <b style="color:var(--warn)">${sgn(x.rlit-x.lit)} л</b>`:''}</div>`:'—'}</td>
+        <td style="text-align:right;white-space:nowrap">${x.st==='НЕ внесено'?`<button class="chip sm go" data-sa="${esc(x.key)}">Внести</button> <button class="chip sm" data-sl="${esc(x.key)}">Прив'язати</button> <button class="chip sm" data-si="${esc(x.key)}">Не техніка</button>`
+          : x.st==='Ігнор'?`<button class="chip sm" data-su="${esc(x.key)}">Повернути</button>` : x.st==='Різниця літрів'&&x.rec?`<button class="chip" data-sr="${esc(x.rec)}">Відкрити запис</button>`:''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">${f==='miss'?'✅ Усі операції з виписок внесено':'Нічого немає'}</td></tr>`}
+      </tbody></table></div>`
+    : `<div class="tablebox"><table style="min-width:760px"><thead><tr><th>Дата</th><th>Техніка</th><th>Хто вніс</th><th>Мережа / картка</th><th class="n">Літри</th><th></th></tr></thead><tbody>
+      ${nost.map(r=>`<tr><td class="num">${dShort(r.ts)} ${tStr(r.ts)}</td><td>${esc(r.machine)}</td><td>${esc(r.fueler)}</td><td>${esc([r.net,r.card].filter(Boolean).join(' · ')||'—')}</td><td class="n">${fmt1(r.liters)}</td><td style="text-align:right"><button class="chip" data-sr="${esc(r.id)}">Відкрити / виправити</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">✅ Усі записи «напряму з АЗС» знайдено у виписках</td></tr>'}
+      </tbody></table></div><p class="note">Запис є в застосунку, але відповідної операції у виписці немає: заправились іншою карткою (вкажіть правильну), помилились у даті/літрах, або виписку цієї мережі ще не завантажено.</p>`}`;
+  }
+  $('#app').innerHTML = `<div class="wrap wide">
+    <div class="top"><span id="sync" class="sync"></span><span>
+      <button class="link" id="stUp">Завантажити виписку АЗС</button><input type="file" id="stFile" accept=".xlsx,.xls" multiple hidden>
+      <button class="link" id="toFuel">Режим заправника</button>
+      ${S.refs.sheetUrl?`<a class="link" href="${esc(S.refs.sheetUrl)}" target="_blank" rel="noopener">Таблиця</a>`:''}
+      <button class="link" id="out">Вийти</button></span></div>
+    <h1>Пальне · КУБ</h1><p class="sub">Звірка карток АЗС з виписками Web-eNGine</p>
+    <div class="bar-row"><div class="chips">${DTABS.map(([k,t])=>`<button class="chip" aria-pressed="${S.dtab===k}" data-t="${k}">${t}</button>`).join('')}</div>
+      <div class="chips">${[['month','Цей місяць'],['prev','Минулий'],['7','7 днів'],['all','Усе']].map(([k,t])=>`<button class="chip" aria-pressed="${(S.stP||'month')===k}" data-sp="${k}">${t}</button>`).join('')}<button class="chip go" id="rl">↻ Оновити</button></div></div>
+    <div id="dbody">${body}</div></div>`;
+  $$('[data-t]').forEach(b => b.onclick = () => goTab(b.dataset.t));
+  $$('[data-sp]').forEach(b => b.onclick = () => { S.stP = b.dataset.sp; S.stmt = null; renderStmt(); });
+  $('#rl').onclick = () => { S.stmt = null; renderStmt(); };
+  $('#out').onclick = logout;
+  $('#toFuel').onclick = () => { S.view='fuel'; renderFuel(); };
+  const up = () => $('#stFile').click();
+  $('#stUp').onclick = up; if ($('#stUp2')) $('#stUp2').onclick = up;
+  $('#stFile').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importStmt(fs); };
+  $$('[data-sf]').forEach(b => b.onclick = () => { S.stF = b.dataset.sf; renderStmt(); });
+  $$('[data-who]').forEach(b => b.onclick = () => { S.stQ = b.dataset.who.startsWith('Картка ') ? b.dataset.who.slice(7) : b.dataset.who; renderStmt(); });
+  if ($('#stQ')) $('#stQ').oninput = e => { S.stQ = e.target.value; const pos = e.target.selectionStart; renderStmt(); const i = $('#stQ'); i.focus(); i.setSelectionRange(pos,pos); };
+  const byKey = k => D.items.find(x=>x.key===k);
+  $$('[data-sa]').forEach(b => b.onclick = () => openStmtAdd(byKey(b.dataset.sa)));
+  $$('[data-sl]').forEach(b => b.onclick = () => openStmtLink(byKey(b.dataset.sl)));
+  $$('[data-si]').forEach(b => b.onclick = () => openStmtIgnore(byKey(b.dataset.si)));
+  $$('[data-su]').forEach(b => b.onclick = () => stmtAct(b, { key: b.dataset.su, op:'unignore' }, 'Повернуто до звірки'));
+  $$('[data-sr]').forEach(b => b.onclick = async () => {
+    // запис може бути поза періодом панелі — підтягуємо журнал навколо його дати
+    const id = b.dataset.sr; const rr = (D.noStmt||[]).find(r=>r.id===id) || D.items.find(x=>x.rec===id);
+    const t = new Date(rr.ts); S.period = 'custom'; S.cfrom = dKey(new Date(t-864e5)); S.cto = dKey(new Date(+t+864e5));
+    S.dtab = 'log'; await loadDash(); renderDisp(); openDetail(id);
+  });
+}
+async function importStmt(files){
+  toast('Читаю виписки…');
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const parsed = [];
+    for (const file of files) {
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      for (const n of wb.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null });
+        try { const p = parseStmt(rows); if (p.items.length) parsed.push(p); } catch(e) { if (wb.SheetNames.length === 1) throw new Error(file.name + ': ' + e.message); }
+      }
+    }
+    if (!parsed.length) throw new Error('У файлах не знайдено операцій по картках');
+    const r = await api('stmt', { files: parsed });
+    toast(`Виписка: нових операцій ${r.added}${r.dup?` (вже були: ${r.dup})`:''} · ✅ ${r.ok}${r.diff?` · ≠ ${r.diff}`:''} · ❗ НЕ внесено ${r.miss}${r.newCards.length?` · нові картки: ${r.newCards.length} — впишіть власників у «Картки»`:''}`, 8000);
+    S.dtab = 'stmt'; S.stF = 'miss'; S.stmt = null; renderStmt();
+  } catch(e) { toast(e.message, 6000); }
+}
+async function stmtAct(btn, payload, msg){
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
+  try { await api('stmtSet', payload); toast(msg); $('#layer').innerHTML = ''; S.stmt = null; S.dash = null; await loadStmt(); return true; }
+  catch(e) { toast(e.message, 4000); if (btn) { btn.disabled = false; btn.textContent = 'Спробувати ще'; } return false; }
+}
+const stmtHead = x => `<div class="panel"><b>${esc(x.owner||'Картка ••'+last4(x.card))}</b> · ${fmt1(x.lit)} л ${esc(x.fuelN)}<div class="hint" style="margin:2px 0 0">${new Date(x.ts).toLocaleString('uk-UA')} · ${esc(x.net)} · ${esc(x.place)}</div></div>`;
+function openStmtAdd(x){
+  const R = S.refs, ms = R.machines.slice().sort((a,b)=>(a.cat+a.name).localeCompare(b.cat+b.name,'uk'));
+  $('#layer').innerHTML = `<div class="scrim mid"><div class="sheet center" role="dialog" aria-label="Внести з виписки">
+    <div class="sheet-head c3"><button class="link" id="x">Скасувати</button><b>Внести з виписки</b><span></span></div>
+    <div class="stack">${stmtHead(x)}
+      <div class="chips"><button class="chip" aria-pressed="true" data-ak="out">Заправили техніку</button><button class="chip" aria-pressed="false" data-ak="in">Заправили КУБ</button></div>
+      <div id="aOut" class="stack" style="gap:12px">
+      <div class="field"><label for="aM">Яку техніку заправили</label><select id="aM" style="width:100%;border:0;background:transparent;font-size:16px;font-weight:600;padding:4px 0"><option value="">— виберіть —</option>${ms.map(m=>`<option value="${esc(m.id)}">${esc(m.cat)} · ${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="two"><div class="field"><label for="aV">Показник (якщо знаєте)</label><input type="number" step="0.1" inputmode="decimal" id="aV"></div>
+        <div class="field toggle" style="margin:0"><div style="font-weight:550">До повного</div><label class="sw"><input type="checkbox" id="aX"><span></span></label></div></div>
+      <div class="hint">Створиться запис «Напряму з АЗС» від імені ${esc(x.owner||'власника картки')} з часом, літрами й АЗС із виписки.</div></div>
+      <div class="hint" id="aIn" hidden>Створиться «Отримання в КУБ» на ${fmt1(x.lit)} л з часом і АЗС із виписки — залишок у бочці перерахується.</div>
+      <button class="btn send" id="aSave">Внести</button></div></div></div>`;
+  $('#x').onclick = () => $('#layer').innerHTML = '';
+  let kind = 'out';
+  $$('[data-ak]').forEach(b => b.onclick = () => { kind = b.dataset.ak; $$('[data-ak]').forEach(c => c.setAttribute('aria-pressed', c === b)); $('#aOut').hidden = kind === 'in'; $('#aIn').hidden = kind !== 'in'; });
+  $('#aSave').onclick = () => {
+    if (kind === 'in') return stmtAct($('#aSave'), { key: x.key, op:'add', asIn: true }, 'Внесено отримання в КУБ');
+    const m = $('#aM').value; if (!m) return toast('Виберіть техніку');
+    stmtAct($('#aSave'), { key: x.key, op:'add', machineId: m, value: $('#aV').value, max: $('#aX').checked }, 'Внесено'); };
+}
+async function openStmtLink(x){
+  // кандидати: записи «напряму з АЗС» ±2 дні, ще не прив'язані
+  $('#layer').innerHTML = `<div class="scrim mid"><div class="sheet center"><div class="empty"><span class="spin"></span></div></div></div>`;
+  let recs = [];
+  try { const t = new Date(x.ts); const d = await api('dash', { from: dKey(new Date(t-2*864e5)), to: dKey(new Date(+t+2*864e5)) });
+    recs = d.records.filter(r => Math.abs(new Date(r.ts) - t) <= 2*864e5 && ((r.type==='out' && r.src==='azs') || r.type==='in') && !(r.stmt||'').startsWith('✓'))
+      .sort((a,b)=>Math.abs(new Date(a.ts)-t)-Math.abs(new Date(b.ts)-t)); } catch(e) { toast(e.message); }
+  $('#layer').innerHTML = `<div class="scrim mid"><div class="sheet center" role="dialog" aria-label="Прив'язати">
+    <div class="sheet-head c3"><button class="link" id="x">Скасувати</button><b>Прив'язати до запису</b><span></span></div>
+    <div class="stack">${stmtHead(x)}
+      <div class="list">${recs.map(r=>`<button class="row" data-lk="${esc(r.id)}" style="width:100%;text-align:left;border:0;background:var(--card);cursor:pointer"><div class="main"><div class="t">${r.type==='in'?'Отримання в КУБ':esc(r.machine)}${stmtTag(r)}</div><div class="s">${dShort(r.ts)} ${tStr(r.ts)} · ${esc(r.fueler)} · ${r.type==='in'?esc(r.place):esc([r.net,r.card].filter(Boolean).join(' ')||'без картки')}</div></div><div class="r"><div class="l num">${fmt1(r.liters)} л</div></div></button>`).join('') || '<div class="empty">Записів «напряму з АЗС» чи отримань КУБа ±2 дні немає — скористайтесь «Внести»</div>'}</div>
+    </div></div></div>`;
+  $('#x').onclick = () => $('#layer').innerHTML = '';
+  $$('[data-lk]').forEach(b => b.onclick = () => stmtAct(null, { key: x.key, op:'link', recId: b.dataset.lk }, 'Прив\'язано'));
+}
+function openStmtIgnore(x){
+  $('#layer').innerHTML = `<div class="scrim mid"><div class="sheet center" role="dialog" aria-label="Не техніка">
+    <div class="sheet-head c3"><button class="link" id="x">Скасувати</button><b>Не техніка</b><span></span></div>
+    <div class="stack">${stmtHead(x)}
+      <div class="chips">${['Каністра','Генератор','Легкове авто','Особиста заправка'].map(t=>`<button class="chip" data-it="${t}">${t}</button>`).join('')}</div>
+      <div class="field"><label for="iN2">Що це було</label><input type="text" id="iN2" placeholder="Обов'язково коротко поясніть"></div>
+      <button class="btn send" id="iSave2">Зберегти</button></div></div></div>`;
+  $$('[data-it]').forEach(b => b.onclick = () => $('#iN2').value = b.dataset.it);
+  $('#x').onclick = () => $('#layer').innerHTML = '';
+  $('#iSave2').onclick = () => { const n = $('#iN2').value.trim(); if (!n) return toast('Поясніть, що це було'); stmtAct($('#iSave2'), { key: x.key, op:'ignore', note: n }, 'Позначено'); };
+}
+
+/* ===================== ТАЛОНИ (диспетчер) ===================== */
+const TST = { MINE:'У мене', OUT:'Видано', USED:'Використано', VOID:'Анульовано' };
+async function loadTal(){ try { S.tal = await api('tal'); } catch(e) { S.tal = { error: e.message }; } if (S.dtab === 'tal') renderTal(); }
+function renderTal(){
+  S.view = 'disp';
+  const T = S.tal; if (!T) loadTal();
+  const f = S.talF || (S.talF = 'active');
+  let body = '<div class="empty"><span class="spin"></span></div>';
+  if (T && T.error) body = `<div class="empty">${esc(T.error)}</div>`;
+  else if (T) {
+    const L = T.talons, sum = a => a.reduce((s,t)=>s+(+t.lit||0),0);
+    const mine = L.filter(t=>t.st===TST.MINE), out = L.filter(t=>t.st===TST.OUT), used = L.filter(t=>t.st===TST.USED);
+    const days = t => Math.floor((Date.now() - new Date(t.issued||t.added)) / 864e5);
+    const late = out.filter(t => days(t) >= 7);
+    const q = (S.talQ||'').toLowerCase();
+    const list = L.filter(t => (f==='all' || (f==='active' ? t.st===TST.MINE||t.st===TST.OUT : f==='mine' ? t.st===TST.MINE : f==='out' ? t.st===TST.OUT : t.st===TST.USED||t.st===TST.VOID))
+      && (!q || [t.num,t.net,t.to,t.mach].join(' ').toLowerCase().includes(q)));
+    const pill = t => t.st===TST.MINE ? '<span class="pill wait">У мене</span>' : t.st===TST.OUT ? `<span class="pill ${days(t)>=7?'warn':'info'}">Видано · ${days(t)} дн.</span>` : t.st===TST.USED ? '<span class="pill ok">Використано</span>' : '<span class="pill wait">Анульовано</span>';
+    body = `<div class="kpis">
+      <div class="tile"><div class="k">У мене</div><div class="v num">${fmt(sum(mine))} <small>л · ${mine.length} шт.</small></div></div>
+      <div class="tile"><div class="k">На руках (видано)</div><div class="v num">${fmt(sum(out))} <small>л · ${out.length} шт.</small></div>${late.length?`<div class="hint" style="margin:0;color:var(--warn)">${late.length} довше 7 днів</div>`:''}</div>
+      <div class="tile"><div class="k">Використано</div><div class="v num">${fmt(sum(used))} <small>л · ${used.length} шт.</small></div></div>
+      <div class="tile" style="display:flex;align-items:center;justify-content:center"><button class="btn" id="talNew" style="width:100%">+ Додати талони</button></div>
+    </div>
+    <div class="bar-row" style="margin-top:14px">
+      <div class="chips">${[['active','Активні'],['mine','У мене'],['out','Видані'],['done','Архів'],['all','Усі']].map(([k,t])=>`<button class="chip" aria-pressed="${f===k}" data-tf="${k}">${t}</button>`).join('')}</div>
+      <input type="search" class="search" id="talQ" placeholder="Номер, людина, техніка" value="${esc(S.talQ||'')}" style="max-width:260px">
+    </div>
+    <div class="tablebox"><table style="min-width:820px"><thead><tr><th>Талон</th><th class="n">Літри</th><th>Статус</th><th>Кому</th><th>Техніка</th><th>Файл</th><th style="width:210px"></th></tr></thead><tbody>
+    ${list.map(t=>`<tr><td><b>${esc(t.net)} №${esc(t.num)}</b><div class="hint" style="margin:0">${esc(t.fuel)}${t.until?' · до '+dShort(t.until):''}</div></td>
+      <td class="n">${fmt1(t.lit)}</td><td>${pill(t)}${t.note?`<div class="why">${esc(t.note.split('\n').pop())}</div>`:''}</td>
+      <td>${esc(t.to||'—')}${t.issued?`<div class="hint" style="margin:0">${dShort(t.issued)}</div>`:''}</td>
+      <td>${esc(t.mach||'—')}${t.used?`<div class="hint" style="margin:0">${dShort(t.used)} ${tStr(t.used)}</div>`:''}</td>
+      <td class="tfile">${t.file?`<a class="link" href="${esc(t.file)}" target="_blank" rel="noopener">відкрити</a>`:'—'}</td>
+      <td style="text-align:right;white-space:nowrap">${t.st===TST.MINE?`<button class="chip go" data-ti="${esc(t.id)}">Видати</button> <button class="chip" data-tv="${esc(t.id)}">Анулювати</button>`
+        : t.st===TST.OUT?`<button class="chip go" data-tu="${esc(t.id)}">Використано</button> <button class="chip" data-tb="${esc(t.id)}">Повернути</button>`:''}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${L.length?'Нічого не знайдено':'Ще немає талонів. Натисніть «Додати талони» і завантажте фото/PDF від бухгалтерії'}</td></tr>`}
+    </tbody></table></div>
+    <p class="note"><b>Як це працює:</b> додали талони з файлу → «Видати» людині → людина в застосунку вибирає «Талон» при заправці на АЗС, і він сам стає «Використано» з прив'язкою до техніки. Якщо людина без застосунку — натисніть «Використано» і внесіть техніку за неї.</p>`;
+  }
+  const tabs = DTABS;
+  $('#app').innerHTML = `<div class="wrap wide">
+    <div class="top"><span id="sync" class="sync"></span><span>
+      <button class="link" id="toFuel">Режим заправника</button>
+      ${S.refs.sheetUrl?`<a class="link" href="${esc(S.refs.sheetUrl)}" target="_blank" rel="noopener">Таблиця</a>`:''}
+      <button class="link" id="out">Вийти</button></span></div>
+    <h1>Пальне · КУБ</h1><p class="sub">Талони на пальне</p>
+    <div class="bar-row"><div class="chips">${tabs.map(([k,t])=>`<button class="chip" aria-pressed="${S.dtab===k}" data-t="${k}">${t}</button>`).join('')}</div>
+      <div class="chips"><button class="chip go" id="rl">↻ Оновити</button></div></div>
+    <div id="dbody">${body}</div></div>`;
+  $$('[data-t]').forEach(b => b.onclick = () => goTab(b.dataset.t));
+  $('#rl').onclick = () => { S.tal = null; renderTal(); };
+  $('#out').onclick = logout;
+  $('#toFuel').onclick = () => { S.view='fuel'; renderFuel(); };
+  $$('[data-tf]').forEach(b => b.onclick = () => { S.talF = b.dataset.tf; renderTal(); });
+  if ($('#talQ')) $('#talQ').oninput = e => { S.talQ = e.target.value; const pos = e.target.selectionStart; renderTal(); const i = $('#talQ'); i.focus(); i.setSelectionRange(pos,pos); };
+  if ($('#talNew')) $('#talNew').onclick = openTalAdd;
+  const byId = id => T.talons.find(t=>t.id===id);
+  $$('[data-ti]').forEach(b => b.onclick = () => openTalIssue(byId(b.dataset.ti)));
+  $$('[data-tu]').forEach(b => b.onclick = () => openTalUse(byId(b.dataset.tu)));
+  $$('[data-tb]').forEach(b => b.onclick = () => talAct(b, { id: b.dataset.tb, op:'back' }, 'Повернено вам'));
+  $$('[data-tv]').forEach(b => b.onclick = () => { if (b.dataset.sure) return talAct(b, { id: b.dataset.tv, op:'void' }, 'Анульовано'); b.dataset.sure = 1; b.textContent = 'Точно?'; b.style.color = 'var(--warn)'; });
+}
+async function talAct(btn, payload, msg){
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
+  try { await api('talSet', payload); toast(msg); $('#layer').innerHTML = ''; S.tal = null; await loadTal(); return true; }
+  catch(e) { toast(e.message, 4000); if (btn) { btn.disabled = false; btn.textContent = 'Спробувати ще'; } return false; }
+}
+const fileToData = (file) => new Promise((res, rej) => {
+  if (file.type.startsWith('image/')) return makePhoto(file, []).then(res, rej); // стискаємо фото
+  if (file.size > 8e6) return rej(new Error(file.name + ': завеликий файл (більше 8 МБ)'));
+  const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Не вдалося прочитати ' + file.name)); r.readAsDataURL(file);
+});
+function openTalAdd(){
+  const st = { files: [], rows: [{ fi:0, num:'', lit:'', net:'ОККО', fuel:'ДП', until:'' }] };
+  const nets = S.refs.nets || ['ОККО'];
+  $('#layer').innerHTML = `<div class="scrim mid"><div class="sheet center" role="dialog" aria-label="Нові талони">
+    <div class="sheet-head c3"><button class="link" id="x">Скасувати</button><b>Нові талони</b><span></span></div>
+    <div class="stack">
+      <label class="field photo" for="tF"><div class="ph">+</div><div><div style="font-weight:550" id="tFt">Фото або PDF талонів</div><div class="hint" style="margin:0">Можна кілька файлів одразу (те, що скинула бухгалтерія)</div></div>
+        <input type="file" id="tF" accept="image/*,application/pdf" multiple hidden></label>
+      <div id="tRows"></div>
+      <button class="chip" id="tMore" style="align-self:flex-start">+ Ще талон</button>
+      <div class="hint">Номер і літри — як надруковано на талоні. Повтор номера в тій самій мережі пропускається.</div>
+      <div class="hint bad" id="err" hidden></div>
+      <button class="btn send" id="tSave">Зберегти</button>
+    </div></div></div>`;
+  const draw = () => {
+    $('#tRows').innerHTML = st.rows.map((r,i)=>`<div class="panel" style="padding:10px 12px;margin-bottom:8px">
+      <div class="two"><div class="field"><label>Номер талона</label><input type="text" data-k="num" data-i="${i}" value="${esc(r.num)}" placeholder="№"></div>
+        <div class="field"><label>Літри</label><input type="number" inputmode="decimal" data-k="lit" data-i="${i}" value="${esc(r.lit)}" placeholder="20"></div></div>
+      <div class="two"><div class="field"><label>Мережа</label><select data-k="net" data-i="${i}" style="width:100%;border:0;background:transparent;font-size:16px;font-weight:600">${nets.map(n=>`<option ${n===r.net?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+        <div class="field"><label>Пальне</label><select data-k="fuel" data-i="${i}" style="width:100%;border:0;background:transparent;font-size:16px;font-weight:600">${['ДП','Бензин','Газ'].map(n=>`<option ${n===r.fuel?'selected':''}>${n}</option>`).join('')}</select></div></div>
+      <div class="two"><div class="field"><label>Дійсний до</label><input type="date" data-k="until" data-i="${i}" value="${esc(r.until)}"></div>
+        <div class="field"><label>Файл</label><select data-k="fi" data-i="${i}" style="width:100%;border:0;background:transparent;font-size:15px">${st.files.length?st.files.map((f,j)=>`<option value="${j}" ${+r.fi===j?'selected':''}>${esc(f.name)}</option>`).join(''):'<option>— без файлу —</option>'}</select></div></div>
+      ${st.rows.length>1?`<button class="link" data-del="${i}" style="color:var(--warn)">Прибрати</button>`:''}</div>`).join('');
+    $$('#tRows [data-k]').forEach(el => el.oninput = el.onchange = e => { st.rows[+el.dataset.i][el.dataset.k] = e.target.value; });
+    $$('#tRows [data-del]').forEach(b => b.onclick = () => { st.rows.splice(+b.dataset.del,1); draw(); });
+  };
+  draw();
+  $('#tMore').onclick = () => { const l = st.rows[st.rows.length-1]; st.rows.push({ fi: l.fi, num:'', lit: l.lit, net: l.net, fuel: l.fuel, until: l.until }); draw(); $$('#tRows [data-k="num"]').pop().focus(); };
+  $('#tF').onchange = async e => {
+    const fs = [...e.target.files]; if (!fs.length) return;
+    $('#tFt').textContent = 'Обробляю…';
+    try {
+      for (const f of fs) st.files.push({ name: f.name, data: await fileToData(f) });
+      $('#tFt').textContent = `Файлів: ${st.files.length} (${st.files.map(f=>f.name).join(', ')})`;
+      // на кожен новий файл — свій рядок, якщо рядків менше, ніж файлів
+      while (st.rows.length < st.files.length) { const l = st.rows[st.rows.length-1]; st.rows.push({ fi: st.rows.length, num:'', lit: l.lit, net: l.net, fuel: l.fuel, until: l.until }); }
+      draw();
+    } catch(err) { $('#err').hidden = false; $('#err').textContent = err.message; $('#tFt').textContent = 'Фото або PDF талонів'; }
+  };
+  $('#x').onclick = () => $('#layer').innerHTML = '';
+  $('#tSave').onclick = async () => {
+    const items = st.rows.filter(r => String(r.num).trim() && +r.lit > 0).map(r => ({ ...r, fi: st.files.length ? +r.fi : -1, lit: +r.lit }));
+    if (!items.length) { $('#err').hidden = false; $('#err').textContent = 'Вкажіть номер і літри хоча б одного талона'; return; }
+    $('#tSave').disabled = true; $('#tSave').innerHTML = '<span class="spin"></span> Зберігаю…';
+    try {
+      const r = await api('talAdd', { files: st.files, items });
+      toast(`Додано: ${r.added}` + (r.skipped.length ? ` · вже були: ${r.skipped.join(', ')}` : ''), 4000);
+      $('#layer').innerHTML = ''; S.tal = null; loadTal();
+    } catch(e) { $('#err').hidden = false; $('#err').textContent = e.message; $('#tSave').disabled = false; $('#tSave').textContent = 'Зберегти'; }
+  };
+}
+function openTalIssue(t){
+  const people = S.tal.people || [];
+  const ms = S.refs.machines.slice().sort((a,b)=>(a.cat+a.name).localeCompare(b.cat+b.name,'uk'));
+  $('#layer').innerHTML = `<div class="scrim mid"><div class="sheet center" role="dialog" aria-label="Видати талон">
+    <div class="sheet-head c3"><button class="link" id="x">Скасувати</button><b>Видати талон</b><span></span></div>
+    <div class="stack">
+      <div class="panel"><b>${esc(t.net)} №${esc(t.num)}</b> · ${fmt1(t.lit)} л ${esc(t.fuel)}</div>
+      <div class="field"><label for="iTo">Кому (механізатор / водій)</label><input type="text" id="iTo" list="iPeople" placeholder="ПІБ" autocomplete="off"><datalist id="iPeople">${people.map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>
+      <div class="field"><label for="iM">На яку техніку (за бажанням)</label><select id="iM" style="width:100%;border:0;background:transparent;font-size:16px;font-weight:600;padding:4px 0"><option value="">—</option>${ms.map(m=>`<option>${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="iN">Примітка</label><input type="text" id="iN" placeholder="Напр.: на поїздку в Мукачево"></div>
+      <div class="hint">Якщо людина є в застосунку — талон з'явиться у неї в розділі «Мої талони» і при заправці на АЗС.</div>
+      <button class="btn send" id="iSave">Видати</button>
+    </div></div></div>`;
+  $('#x').onclick = () => $('#layer').innerHTML = '';
+  $('#iSave').onclick = () => { const to = $('#iTo').value.trim(); if (!to) return toast('Вкажіть, кому'); talAct($('#iSave'), { id: t.id, op:'issue', to, mach: $('#iM').value, note: $('#iN').value.trim() }, 'Видано: ' + to); };
+}
+function openTalUse(t){
+  const ms = S.refs.machines.slice().sort((a,b)=>(a.cat+a.name).localeCompare(b.cat+b.name,'uk'));
+  const pre = ms.find(m => m.name === t.mach);
+  const pad = n => String(n).padStart(2,'0'), d = new Date();
+  $('#layer').innerHTML = `<div class="scrim mid"><div class="sheet center" role="dialog" aria-label="Талон використано">
+    <div class="sheet-head c3"><button class="link" id="x">Скасувати</button><b>Талон використано</b><span></span></div>
+    <div class="stack">
+      <div class="panel"><b>${esc(t.net)} №${esc(t.num)}</b> · ${fmt1(t.lit)} л · ${esc(t.to)}</div>
+      <div class="field"><label for="uM">Техніка</label><select id="uM" style="width:100%;border:0;background:transparent;font-size:16px;font-weight:600;padding:4px 0"><option value="">— виберіть —</option>${ms.map(m=>`<option value="${esc(m.id)}" ${pre&&pre.id===m.id?'selected':''}>${esc(m.cat)} · ${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="two"><div class="field"><label for="uV">Показник (якщо знаєте)</label><input type="number" step="0.1" inputmode="decimal" id="uV"></div>
+        <div class="field"><label for="uL">Літри</label><input type="number" step="0.1" inputmode="decimal" id="uL" value="${t.lit}"></div></div>
+      <div class="field"><label for="uT">Коли заправили</label><input type="datetime-local" id="uT" value="${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}" style="width:100%;border:0;background:transparent;font-size:16px;padding:4px 0"></div>
+      <div class="hint">Створиться запис «Напряму з АЗС» на цю техніку від імені ${esc(t.to)} — розхід порахується.</div>
+      <button class="btn send" id="uSave">Зберегти</button>
+    </div></div></div>`;
+  $('#x').onclick = () => $('#layer').innerHTML = '';
+  $('#uSave').onclick = () => { const m = $('#uM').value; if (!m) return toast('Виберіть техніку'); talAct($('#uSave'), { id: t.id, op:'use', machineId: m, liters: +$('#uL').value, value: $('#uV').value, ts: $('#uT').value + ':00' }, 'Записано'); };
 }
 
 /* ===================== СТАРТ ===================== */
